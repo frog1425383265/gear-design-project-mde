@@ -1,0 +1,4 @@
+python-gearbox @ git+https://github.com/efirvida/python-gearbox
+matplotlib>=3.8
+plotly>=5.18
+build123d>=0.8
