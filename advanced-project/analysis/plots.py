@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-import basic.course  # must run before python-gearbox is imported
+import loader.manual  # must run before python-gearbox is imported
 
 import matplotlib
 
@@ -46,10 +46,10 @@ def _distance(path, rows):
     figure, axis = plt.subplots(figsize=(8, 5))
     for case, name in (("spur", "Spur"), ("helical", "Helical")):
         group = [row for row in rows if row["case"] == case]
-        teeth, basic = _series(group, "C_basic")
+        teeth, manual = _series(group, "C_manual")
         _, library = _series(group, "C_library")
         color = _COLORS[case]
-        axis.plot(teeth, basic, color=color, marker="o", label="%s basic" % name)
+        axis.plot(teeth, manual, color=color, marker="o", label="%s manual" % name)
         axis.plot(teeth, library, color=color, linestyle="--", marker="x", label="%s library" % name)
         mark_n, mark_c = _optimized(group, "C_opt")
         axis.plot(mark_n, mark_c, color=color, linestyle="none", marker="*", markersize=14, label="%s library-optimized" % name)
@@ -67,10 +67,10 @@ def _safety(path, rows):
     figure, axis = plt.subplots(figsize=(8, 5))
     for case, name in (("spur", "Spur"), ("helical", "Helical")):
         group = [row for row in rows if row["case"] == case]
-        teeth, basic = _series(group, "n_min_basic")
+        teeth, manual = _series(group, "n_min_manual")
         _, library = _series(group, "n_min_library")
         color = _COLORS[case]
-        axis.plot(teeth, basic, color=color, marker="o", label="%s basic" % name)
+        axis.plot(teeth, manual, color=color, marker="o", label="%s manual" % name)
         axis.plot(teeth, library, color=color, linestyle="--", marker="x", label="%s library" % name)
         mark_n, mark_s = _optimized(group, "n_min_opt")
         axis.plot(mark_n, mark_s, color=color, linestyle="none", marker="*", markersize=14, label="%s library-optimized" % name)
@@ -100,10 +100,10 @@ def _bars(path, chosen):
     figure, axis = plt.subplots(figsize=(8, 5))
     labels = ["%s N1=%s" % (row["case"], row["N1"]) for row in chosen]
     _grouped(axis, labels, (
-        ([row["n_b1_basic"] for row in chosen], "basic bending"),
+        ([row["n_b1_manual"] for row in chosen], "manual bending"),
         ([row["n_b1_library"] for row in chosen], "library bending"),
         ([float(row["n_b1_opt"]) for row in chosen], "library-optimized bending"),
-        ([row["n_c1_basic"] for row in chosen], "basic contact"),
+        ([row["n_c1_manual"] for row in chosen], "manual contact"),
         ([row["n_c1_library"] for row in chosen], "library contact"),
         ([float(row["n_c1_opt"]) for row in chosen], "library-optimized contact"),
     ))
@@ -126,7 +126,7 @@ def _stress(path, chosen):
     )
     for axis, key, title in panels:
         _grouped(axis, labels, (
-            ([row[key + "_basic"] for row in chosen], "basic"),
+            ([row[key + "_manual"] for row in chosen], "manual"),
             ([row[key + "_library"] for row in chosen], "library"),
             ([float(row[key + "_opt"]) for row in chosen], "library-optimized"),
         ))
@@ -154,26 +154,26 @@ def write_dashboard(path, rows, chosen):
         teeth = [row["N1"] for row in group]
         color = _COLORS[case]
         opted = [row for row in group if row["C_opt"] != ""]
-        figure.add_trace(go.Scatter(x=teeth, y=[row["C_basic"] for row in group], name="%s basic" % name, line=dict(color=color), legendgroup=case), row=1, col=1)
+        figure.add_trace(go.Scatter(x=teeth, y=[row["C_manual"] for row in group], name="%s manual" % name, line=dict(color=color), legendgroup=case), row=1, col=1)
         figure.add_trace(go.Scatter(x=teeth, y=[row["C_library"] for row in group], name="%s library" % name, line=dict(color=color, dash="dash"), legendgroup=case), row=1, col=1)
         figure.add_trace(go.Scatter(x=[row["N1"] for row in opted], y=[row["C_opt"] for row in opted], name="%s library-optimized" % name, mode="markers", marker=dict(symbol="star", size=14, color=color), legendgroup=case), row=1, col=1)
-        figure.add_trace(go.Scatter(x=teeth, y=[row["n_min_basic"] for row in group], name="%s basic n" % name, line=dict(color=color), legendgroup=case, showlegend=False), row=1, col=2)
+        figure.add_trace(go.Scatter(x=teeth, y=[row["n_min_manual"] for row in group], name="%s manual n" % name, line=dict(color=color), legendgroup=case, showlegend=False), row=1, col=2)
         figure.add_trace(go.Scatter(x=teeth, y=[row["n_min_library"] for row in group], name="%s library n" % name, line=dict(color=color, dash="dash"), legendgroup=case, showlegend=False), row=1, col=2)
         figure.add_trace(go.Scatter(x=[row["N1"] for row in opted], y=[row["n_min_opt"] for row in opted], name="%s library-optimized n" % name, mode="markers", marker=dict(symbol="star", size=14, color=color), legendgroup=case, showlegend=False), row=1, col=2)
     labels = ["%s N1=%s" % (row["case"], row["N1"]) for row in chosen]
-    figure.add_trace(go.Bar(x=labels, y=[row["n_b1_basic"] for row in chosen], name="basic bending"), row=2, col=1)
+    figure.add_trace(go.Bar(x=labels, y=[row["n_b1_manual"] for row in chosen], name="manual bending"), row=2, col=1)
     figure.add_trace(go.Bar(x=labels, y=[row["n_b1_library"] for row in chosen], name="library bending"), row=2, col=1)
     figure.add_trace(go.Bar(x=labels, y=[float(row["n_b1_opt"]) for row in chosen], name="library-optimized bending"), row=2, col=1)
-    figure.add_trace(go.Bar(x=labels, y=[row["n_c1_basic"] for row in chosen], name="basic contact"), row=2, col=1)
+    figure.add_trace(go.Bar(x=labels, y=[row["n_c1_manual"] for row in chosen], name="manual contact"), row=2, col=1)
     figure.add_trace(go.Bar(x=labels, y=[row["n_c1_library"] for row in chosen], name="library contact"), row=2, col=1)
     figure.add_trace(go.Bar(x=labels, y=[float(row["n_c1_opt"]) for row in chosen], name="library-optimized contact"), row=2, col=1)
-    figure.add_trace(go.Bar(x=labels, y=[row["sigma_c_basic"] for row in chosen], name="basic contact stress"), row=2, col=2)
+    figure.add_trace(go.Bar(x=labels, y=[row["sigma_c_manual"] for row in chosen], name="manual contact stress"), row=2, col=2)
     figure.add_trace(go.Bar(x=labels, y=[row["sigma_c_library"] for row in chosen], name="library contact stress"), row=2, col=2)
     figure.add_trace(go.Bar(x=labels, y=[float(row["sigma_c_opt"]) for row in chosen], name="library-optimized contact stress"), row=2, col=2)
-    figure.add_trace(go.Bar(x=labels, y=[row["sigma_b1_basic"] for row in chosen], name="basic bending stress"), row=2, col=2)
+    figure.add_trace(go.Bar(x=labels, y=[row["sigma_b1_manual"] for row in chosen], name="manual bending stress"), row=2, col=2)
     figure.add_trace(go.Bar(x=labels, y=[row["sigma_b1_library"] for row in chosen], name="library bending stress"), row=2, col=2)
     figure.add_trace(go.Bar(x=labels, y=[float(row["sigma_b1_opt"]) for row in chosen], name="library-optimized bending stress"), row=2, col=2)
-    figure.update_layout(title="basic, library, and library-optimized", height=800, barmode="group")
+    figure.update_layout(title="manual, library, and library-optimized", height=800, barmode="group")
     figure.update_yaxes(title_text="C (mm)", row=1, col=1)
     figure.update_yaxes(title_text="n_min", row=1, col=2)
     path = Path(path)

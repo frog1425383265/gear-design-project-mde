@@ -1,0 +1,28 @@
+{
+  "spur": {
+    "teeth_pinion": 19,
+    "teeth_wheel": 114,
+    "module_mm": 3.0,
+    "center_mm": 199.5,
+    "helix_deg": 0.0,
+    "n_min": 2.4582749192410174,
+    "x1": 0.0,
+    "x2": 0.0,
+    "x1_opt": 0.9026,
+    "x2_opt": -0.9026,
+    "n_min_opt": 2.994
+  },
+  "helical": {
+    "teeth_pinion": 13,
+    "teeth_wheel": 78,
+    "module_mm": 2.5,
+    "center_mm": 131.34718624063984,
+    "helix_deg": 30.0,
+    "n_min": 2.1554277602065137,
+    "x1": 0.0,
+    "x2": 0.0,
+    "x1_opt": 0.5963,
+    "x2_opt": -0.5963,
+    "n_min_opt": 2.356
+  }
+}

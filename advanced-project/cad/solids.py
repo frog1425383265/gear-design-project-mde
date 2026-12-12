@@ -10,7 +10,7 @@ import re
 import struct
 from pathlib import Path
 
-import basic.course  # must run before python-gearbox is imported
+import loader.manual  # must run before python-gearbox is imported
 from gearbox.export import ExportTarget, export_gear, export_pair
 from gearbox.profile import ToothProfile
 

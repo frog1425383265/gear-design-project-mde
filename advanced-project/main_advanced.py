@@ -1,4 +1,4 @@
-"""Spur and helical homework meshes: course solver, AGMA 2001, CAD, and plots.
+"""Spur and helical homework meshes: manual solution, AGMA 2001, CAD, and plots.
 
 Run from anywhere:
 
@@ -12,10 +12,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from basic.course import COURSE
+from loader.manual import MANUAL
 from analysis.plots import write_dashboard, write_static_plots, write_tooth
 from analysis.report import write_summary
 from analysis.table import comparison_row, record_optimization, write_comparison
+from animation.render import render_mesh
+from mechanism_integration.study import write_mechanism_study
 from cad.solids import export_fea, gear_stl, pair_stl, stl_to_step, write_pair_step, write_step
 from library_solver.rating import DUTY, optimize_selected, recommend_mesh
 
@@ -24,15 +26,15 @@ _BINDING = ("bending_pinion", "bending_gear", "contact_pinion", "contact_gear")
 
 
 def _sweep(teeth, helix_deg):
-    spec = COURSE.design.default_spec()
-    return COURSE.design.sweep(teeth, COURSE.basis.RATIO, helix_deg, spec)
+    spec = MANUAL.design.default_spec()
+    return MANUAL.design.sweep(teeth, MANUAL.basis.RATIO, helix_deg, spec)
 
 
-def _rate_case(case, course_rows):
+def _rate_case(case, manual_rows):
     rated = []
-    for course_row in course_rows:
-        mesh = recommend_mesh(course_row)
-        rated.append((course_row, mesh, comparison_row(case, course_row, mesh)))
+    for manual_row in manual_rows:
+        mesh = recommend_mesh(manual_row)
+        rated.append((manual_row, mesh, comparison_row(case, manual_row, mesh)))
     return rated
 
 
@@ -48,49 +50,49 @@ def _binding(mesh):
     return _BINDING[min(range(4), key=lambda index: safeties[index])]
 
 
-def _library_line(course_row, mesh):
+def _library_line(manual_row, mesh):
     return (
-        course_row["N1"], mesh.module_mm, mesh.center_mm,
+        manual_row["N1"], mesh.module_mm, mesh.center_mm,
         mesh.n_b1, mesh.n_c1, mesh.n_min, _binding(mesh),
     )
 
 
-def _course_line(row):
+def _manual_line(row):
     return (row["N1"], row["mn_mm"], row["C_mm"], row["n_b1"], row["n_c1"], row["n_min"], row["governing"])
 
 
 def _forces(mesh):
     """Tangential, radial and axial force at the pinion pitch point, and pitch-line speed."""
     pinion = mesh.transmission.pinion
-    tangential = 2.0 * COURSE.basis.pinion_torque_nmm() / pinion.reference_diameter
-    phi_t = COURSE.geometry.transverse_pressure_angle(COURSE.basis.PRESSURE_ANGLE_DEG, pinion.helix_angle)
+    tangential = 2.0 * MANUAL.basis.pinion_torque_nmm() / pinion.reference_diameter
+    phi_t = MANUAL.geometry.transverse_pressure_angle(MANUAL.basis.PRESSURE_ANGLE_DEG, pinion.helix_angle)
     radial = tangential * math.tan(phi_t)
     axial = tangential * math.tan(math.radians(pinion.helix_angle))
     velocity = math.pi * pinion.reference_diameter * DUTY.pinion_rpm / 60000.0
     return tangential, radial, axial, velocity
 
 
-def _print_choice(label, course_row, mesh, record, shifted):
+def _print_choice(label, manual_row, mesh, record, shifted):
     print(
-        "%s minimum center distance, course solver: N1=%d, N2=%d, mn=%.2f mm, "
+        "%s minimum center distance, manual solution: N1=%d, N2=%d, mn=%.2f mm, "
         "b=%.1f mm, C=%.1f mm, n_min=%.2f (%s)"
         % (
-            label, course_row["N1"], course_row["N2"], course_row["mn_mm"], course_row["b_mm"],
-            course_row["C_mm"], course_row["n_min"], course_row["governing"],
+            label, manual_row["N1"], manual_row["N2"], manual_row["mn_mm"], manual_row["b_mm"],
+            manual_row["C_mm"], manual_row["n_min"], manual_row["governing"],
         )
     )
     print(
         "  d1=%.1f mm, d2=%.1f mm, v=%.2f m/s, Wt=%.0f N, Wr=%.0f N, Wa=%.0f N"
         % (
-            course_row["d1_mm"], course_row["d2_mm"], course_row["v_mps"],
-            course_row["Wt_N"], course_row["Wr_N"], course_row["Wa_N"],
+            manual_row["d1_mm"], manual_row["d2_mm"], manual_row["v_mps"],
+            manual_row["Wt_N"], manual_row["Wr_N"], manual_row["Wa_N"],
         )
     )
     tangential, radial, axial, velocity = _forces(mesh)
     pinion = mesh.transmission.pinion
     wheel = mesh.transmission.wheel
     print(
-        "%s AGMA 2001 design, used for the CAD: N1=%d, N2=%d, mn=%.2f mm, "
+        "%s library design, used for the zero-shift CAD: N1=%d, N2=%d, mn=%.2f mm, "
         "b=%.1f mm, C=%.1f mm, n_min=%.2f (%s)"
         % (label, pinion.number_of_teeth, wheel.number_of_teeth, mesh.module_mm,
            mesh.face_mm, mesh.center_mm, mesh.n_min, _binding(mesh))
@@ -105,8 +107,8 @@ def _print_choice(label, course_row, mesh, record, shifted):
            velocity, tangential, radial, axial)
     )
     print(
-        "  J1 %.3f vs %.3f, I %.3f vs %.3f (course vs AGMA)"
-        % (record["J1_basic"], record["J1_library"], record["I_basic"], record["I_library"])
+        "  J1 %.3f vs %.3f, I %.3f vs %.3f (manual vs library)"
+        % (record["J1_manual"], record["J1_library"], record["I_manual"], record["I_library"])
     )
     if shifted is not None:
         print(
@@ -190,11 +192,11 @@ def _print_library(title, group):
     print("%4s %6s %8s %8s %8s %8s %8s %8s %s" % (
         "N1", "mn", "C", "n_b1", "n_c1", "n_min", "x1_opt", "n_opt", "governs",
     ))
-    for course_row, mesh, record in group:
+    for manual_row, mesh, record in group:
         x1 = "-" if record["x1_opt"] == "" else "%.3f" % record["x1_opt"]
         n_opt = "-" if record["n_min_opt"] == "" else "%.2f" % record["n_min_opt"]
         print("%4d %6.2f %8.1f %8.2f %8.2f %8.2f %8s %8s %s" % (
-            course_row["N1"], mesh.module_mm, mesh.center_mm,
+            manual_row["N1"], mesh.module_mm, mesh.center_mm,
             mesh.n_b1, mesh.n_c1, mesh.n_min, x1, n_opt, _binding(mesh),
         ))
 
@@ -204,7 +206,7 @@ def _print_opt(label, contact, bending):
     print("%12s %8s %8s %10s %10s %8s %8s %8s" % (
         "objective", "x1", "x2", "sigma_b1", "sigma_c", "n_b1", "n_c1", "n_min",
     ))
-    for name, mesh in (("contact", contact), ("bending", bending)):
+    for name, mesh in (("contact", contact), ("max shift", bending)):
         print("%12s %8.3f %8.3f %10.1f %10.1f %8.2f %8.2f %8.2f" % (
             name, mesh.pinion_shift, mesh.wheel_shift,
             mesh.sigma_b1, mesh.sigma_c, mesh.n_b1, mesh.n_c1, mesh.n_min,
@@ -212,9 +214,9 @@ def _print_opt(label, contact, bending):
 
 
 def _print_case(label, helix_deg, group):
-    course_rows = [item[0] for item in group]
+    manual_rows = [item[0] for item in group]
     title_psi = "psi = %.0f deg" % helix_deg
-    _print_table(label + " basic (" + title_psi + ")", [_course_line(row) for row in course_rows])
+    _print_table(label + " manual (" + title_psi + ")", [_manual_line(row) for row in manual_rows])
     print()
     _print_library(label + " library (" + title_psi + ")", group)
     print("  x1_opt and n_opt are the contact-stress optimum, filled only on the minimum-C row")
@@ -228,23 +230,23 @@ def main():
     )
     print(
         "Duty: %.0f kW, %.0f rpm to %.0f rpm, safety factor %.0f, pressure angle %.0f deg, face = %.0f x module"
-        % (DUTY.power_kw, DUTY.pinion_rpm, DUTY.pinion_rpm / COURSE.basis.RATIO,
+        % (DUTY.power_kw, DUTY.pinion_rpm, DUTY.pinion_rpm / MANUAL.basis.RATIO,
            DUTY.safety, DUTY.pressure_deg, DUTY.alpha)
     )
     print()
     spur = _rate_case("spur", _sweep(range(16, 41), 0.0))
-    helical = _rate_case("helical", _sweep(range(12, 41), COURSE.basis.HELIX_ANGLE_DEG))
+    helical = _rate_case("helical", _sweep(range(12, 41), MANUAL.basis.HELIX_ANGLE_DEG))
     print("Optimizing the two minimum-center-distance designs")
     selected = []
     for label, group in (("Spur", spur), ("Helical", helical)):
-        course_rows = [item[0] for item in group]
-        best = COURSE.design.minimum_center_row(course_rows)
+        manual_rows = [item[0] for item in group]
+        best = MANUAL.design.minimum_center_row(manual_rows)
         match = next(item for item in group if item[0]["N1"] == best["N1"])
         contact, bending = optimize_selected(match[1])
         record_optimization(match[2], contact, bending)
         selected.append((label, match, contact, bending))
     _print_case("Spur", 0.0, spur)
-    _print_case("Helical", COURSE.basis.HELIX_ANGLE_DEG, helical)
+    _print_case("Helical", MANUAL.basis.HELIX_ANGLE_DEG, helical)
     records = [item[2] for item in spur + helical]
     chosen = []
     summary = []
@@ -260,7 +262,7 @@ def main():
         summary.append({
             "label": label,
             "name": name,
-            "basic": match[0],
+            "manual": match[0],
             "library": match[1],
             "contact": contact,
             "bending": bending,
@@ -272,6 +274,9 @@ def main():
     write_static_plots(OUTPUT, records, chosen)
     write_dashboard(OUTPUT / "dashboard.html", records, chosen)
     write_summary(OUTPUT / "summary.md", DUTY, summary)
+    write_mechanism_study(OUTPUT, summary)
+    video = render_mesh(OUTPUT, summary)
+    print("Animation:", video.name)
     print("Wrote", OUTPUT)
 
 

@@ -6,12 +6,12 @@ Duty 3 kW, pinion 3000 rpm, safety factor 2, pressure angle 20 deg, face = 12 x 
 Profile shift is applied only to the minimum-center-distance design of each case.
 The shift sum stays zero, so the center distance does not change.
 library-optimized is the shift that minimises AGMA contact stress, because contact governs.
-The bending column is the largest pinion shift the library allows, which lowers pinion bending stress.
+The max pinion shift column is the largest pinion shift the tooth limits allow. On these two designs it matches library-optimized.
 Other tooth counts leave the optimized columns blank.
 
 ## Spur
 
-| | basic | library | library-optimized | bending shift |
+| | manual | library | library-optimized | max pinion shift |
 |---|---:|---:|---:|---:|
 | N1 | 19 | 19 | 19 | 19 |
 | mn (mm) | 2.50 | 3.00 | 3.00 | 3.00 |
@@ -30,7 +30,7 @@ STEP for the contact-stress shift: `spur_opt_pinion.step`, `spur_opt_gear.step`,
 
 ## Helical
 
-| | basic | library | library-optimized | bending shift |
+| | manual | library | library-optimized | max pinion shift |
 |---|---:|---:|---:|---:|
 | N1 | 13 | 13 | 13 | 13 |
 | mn (mm) | 2.50 | 2.50 | 2.50 | 2.50 |
@@ -47,3 +47,5 @@ STEP for the contact-stress shift: `spur_opt_pinion.step`, `spur_opt_gear.step`,
 STEP for the library mesh: `helical_pinion.step`, `helical_gear.step`, `helical_pair.step`.
 STEP for the contact-stress shift: `helical_opt_pinion.step`, `helical_opt_gear.step`, `helical_opt_pair.step`.
 
+
+mechanism spur profile: see `mechanism.md`. The shifted STEP files are unchanged.

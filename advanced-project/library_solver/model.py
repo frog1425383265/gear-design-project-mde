@@ -1,9 +1,9 @@
-"""Build a python-gearbox Transmission from one course-solver mesh."""
+"""Build a python-gearbox Transmission from one manual-solution mesh."""
 
 import math
 from dataclasses import dataclass
 
-from basic.course import COURSE
+from loader.manual import MANUAL
 from gearbox import (
     AssemblyCondition,
     Crowning,
@@ -17,7 +17,7 @@ from gearbox import (
     Transmission,
 )
 
-# Inputs python-gearbox requires and the course solver does not compute.
+# Inputs python-gearbox requires and the manual solver does not compute.
 # AGMA safety uses s_ac and s_at. The ISO limits below are stored only because
 # Material() rejects a material that omits them; calculate_pitting / calculate_bending
 # do not read them. Viscosity is likewise required by Transmission and unused by AGMA.
@@ -28,7 +28,7 @@ BEARING_SPAN_OVER_FACE = 3.0
 AGMA_QUALITY = 6
 ISO_QUALITY_GRADE = 6.0
 LIFE_HOURS = 10.0 * 250.0 * 8.0
-RELIABILITY_FACTOR = 1.0  # AGMA table: fewer than 1 failure in 100. Course KR(0.99) is ~1.002.
+RELIABILITY_FACTOR = 1.0  # AGMA table: fewer than 1 failure in 100. Manual KR(0.99) is ~1.002.
 
 
 @dataclass(frozen=True)
@@ -47,9 +47,9 @@ class MeshDuty:
 
 
 def homework_duty():
-    """Duty and Grade-1 allowables taken from the course solver."""
-    basis = COURSE.basis
-    bending, contact = COURSE.factors.grade1_strengths(basis.BRINELL)
+    """Duty and Grade-1 allowables taken from the manual solver."""
+    basis = MANUAL.basis
+    bending, contact = MANUAL.factors.grade1_strengths(basis.BRINELL)
     return MeshDuty(
         power_kw=basis.POWER_W / 1000.0,
         pinion_rpm=basis.PINION_RPM,
@@ -108,7 +108,7 @@ def _gear(duty, material, tool, teeth, module_mm, helix_deg, shift):
 
 
 def build_transmission(duty, teeth_pinion, teeth_gear, module_mm, helix_deg, pinion_shift=0.0, wheel_shift=0.0):
-    """One operating pair. Profile shift defaults to zero, matching the course meshes."""
+    """One operating pair. Profile shift defaults to zero, matching the manual meshes."""
     material = _material(duty)
     tool = _tool()
     return Transmission(

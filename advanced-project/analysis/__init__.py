@@ -1,1 +1,1 @@
-"""Comparison tables and plots for the course solver and python-gearbox."""
+"""Comparison tables and plots for the manual solution and python-gearbox."""

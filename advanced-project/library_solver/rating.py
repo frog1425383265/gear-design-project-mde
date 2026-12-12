@@ -1,9 +1,9 @@
-"""Rate a course mesh with AGMA 2001-D04 and, if needed, step up the ISO module."""
+"""Rate a manual-solution mesh with AGMA 2001-D04 and, if needed, step up the ISO module."""
 
 import math
 from dataclasses import dataclass
 
-from basic.course import COURSE
+from loader.manual import MANUAL
 from gearbox.optimization import minimum_contact_stress_profile_shifts
 from gearbox.standards.agma2101 import calculate_bending, calculate_pitting
 from library_solver.model import build_transmission, homework_duty
@@ -37,7 +37,7 @@ class LibraryMesh:
 
 
 def _iso_modules():
-    return list(COURSE.basis.ISO_MODULES_MM)
+    return list(MANUAL.basis.ISO_MODULES_MM)
 
 
 def rate_mesh(teeth_pinion, teeth_gear, module_mm, helix_deg, pinion_shift=0.0, wheel_shift=0.0):
@@ -86,10 +86,10 @@ def rate_mesh(teeth_pinion, teeth_gear, module_mm, helix_deg, pinion_shift=0.0, 
 
 
 def recommend_mesh(row):
-    """Smallest ISO module at or above the course module that keeps AGMA n >= 2 at zero shift."""
+    """Smallest ISO module at or above the manual module that keeps AGMA n >= 2 at zero shift."""
     candidates = [module for module in _iso_modules() if module >= row["mn_mm"] - 1.0e-9]
     if not candidates:
-        raise RuntimeError("course module %.3f mm is above the ISO series" % row["mn_mm"])
+        raise RuntimeError("manual module %.3f mm is above the ISO series" % row["mn_mm"])
     rated = None
     for module in candidates:
         rated = rate_mesh(row["N1"], row["N2"], module, row["psi_deg"])
