@@ -5,3 +5,4 @@ build123d>=0.8
 mechanism==1.1.10
 manim==0.22.1
 manim-gearbox==0.2.4
+gmsh==4.15.2

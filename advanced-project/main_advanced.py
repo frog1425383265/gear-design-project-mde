@@ -13,10 +13,11 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from loader.manual import MANUAL
+from analysis.mesh_views import write_mesh_views
 from analysis.plots import write_dashboard, write_static_plots, write_tooth
 from analysis.report import write_summary
 from analysis.table import comparison_row, record_optimization, write_comparison
-from animation.render import render_mesh
+from animation.render import publish_showcase, render_mesh
 from mechanism_integration.study import write_mechanism_study
 from cad.solids import export_fea, gear_stl, pair_stl, stl_to_step, write_pair_step, write_step
 from library_solver.rating import DUTY, optimize_selected, recommend_mesh
@@ -275,7 +276,9 @@ def main():
     write_dashboard(OUTPUT / "dashboard.html", records, chosen)
     write_summary(OUTPUT / "summary.md", DUTY, summary)
     write_mechanism_study(OUTPUT, summary)
+    pictures = write_mesh_views(OUTPUT, summary)
     video = render_mesh(OUTPUT, summary)
+    publish_showcase(video, pictures)
     print("Animation:", video.name)
     print("Wrote", OUTPUT)
 

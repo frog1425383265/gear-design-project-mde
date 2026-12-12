@@ -12,7 +12,9 @@ python3 -m venv .venv
 .venv/bin/python main_advanced.py
 ```
 
-`manim-gearbox` 0.2.4 declares Python below 3.11. On Python 3.14, install with `pip install -r requirements.txt --ignore-requires-python`. It imports under Manim 0.22.
+`manim-gearbox` 0.2.4 declares Python below 3.11. On Python 3.14, install with `pip install -r requirements.txt --ignore-requires-python`. It imports under Manim 0.22. The spinning clip does not use it: that library draws a flat spur, and the scene is a Manim 3D solid of the python-gearbox tooth.
+
+`gmsh` meshes the wireframe pictures. CalculiX is not required for those pictures.
 
 `build123d` writes the STEP files. The run still finishes without it and writes STL. Python 3.14 may not have a build123d wheel; the STL path does not need it.
 
@@ -69,7 +71,7 @@ Profile shift starts at zero, which is the manual geometry. After the sweep, onl
 
 The console prints `N1`, `mn`, `C`, `n_b1`, `n_c1`, `n_min`, `governs` for the manual solution, then the same columns plus `x1_opt` and `n_opt` for the library. The two selected designs follow, with the material, the forces, and both profile-shift objectives. `n_b1` is pinion bending safety, `n_c1` is pinion contact safety, and `n_min` is the smaller of the four checks.
 
-AGMA 2001 returns one bending stress and one contact stress per gear. It does not return a stress along the tooth. A distributed plot needs CalculiX (`python-gearbox[fem]`), which this run does not call. The tooth drawing is the geometry the library would mesh.
+AGMA 2001 returns one bending stress and one contact stress per gear. It does not return a stress along the tooth. A distributed stress plot would need CalculiX, which this run does not call. The wireframe PNGs are the Gmsh meshes of the two selected pinions, the same pinions after the contact-stress shift, and a three-tooth sector of each pair.
 
 ## mechanism and the mesh clip
 
@@ -79,6 +81,7 @@ That run also writes:
 
 - `spur_mechanism_pinion.step`, `spur_mechanism_gear.step`, `spur_mechanism_pair.step` — spur solids from the mechanism outline, with the same bore and face as the library mesh
 - `spur_mechanism_tooth.png`, `spur_mechanism_mesh.png`, `spur_mechanism_mesh.gif` — one tooth, the meshing pair, and one pinion tooth of rotation
-- `mesh.mp4` and `mesh.gif` — Manim scene `FinalMesh` in `animation/mesh_scene.py`: the spur pair, then the same pair at the contact-stress shift, then the helical pair as a transverse section. The pinion-rotation counter runs while they turn.
+- `spur_pinion_mesh.png`, `spur_pinion_opt_mesh.png`, `spur_pair_mesh.png`, and the helical counterparts — python-gearbox 3D meshes drawn as wireframes. The pair pictures show three teeth of each gear. The `.msh` files are under `outputs/fem_mesh/`
+- `mesh.mp4` and `mesh.gif` — Manim scene `FinalMesh` in `animation/mesh_scene.py`: a 3D spur pair, then the same pair at the contact-stress shift, then the 3D helical pair. The outlines come from python-gearbox. The pinion-rotation counter and the size panel stay on screen while the gears turn.
 
 Render the scene on its own with `.venv/bin/python -m manim -ql animation/mesh_scene.py FinalMesh`.

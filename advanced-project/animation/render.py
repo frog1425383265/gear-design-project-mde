@@ -43,6 +43,7 @@ def _spec(item):
         "teeth_wheel": wheel.number_of_teeth,
         "module_mm": library.module_mm,
         "center_mm": library.center_mm,
+        "face_mm": library.face_mm,
         "helix_deg": pinion.helix_angle,
         "n_min": library.n_min,
         "x1": library.pinion_shift,
@@ -58,6 +59,33 @@ def _newest(folder, pattern):
     if not found:
         raise FileNotFoundError("manim did not write an mp4 under %s" % folder)
     return max(found, key=lambda path: path.stat().st_mtime)
+
+
+def publish_showcase(mp4, pictures):
+    """Split the three beats into the root README clips and copy the wireframe pictures."""
+    showcase = ROOT.parent / "outputs" / "showcase"
+    showcase.mkdir(parents=True, exist_ok=True)
+    cuts = (
+        ("spur.gif", "0.45", "3.5"),
+        ("spur-optimized.gif", "4.85", "3.5"),
+        ("helical.gif", "9.25", "3.5"),
+    )
+    for name, start, duration in cuts:
+        _clip(mp4, showcase / name, start, duration)
+    for path in pictures:
+        shutil.copyfile(path, showcase / Path(path).name)
+
+
+def _clip(mp4, gif, start, duration):
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-ss", start, "-t", duration, "-i", str(mp4),
+            "-vf", "fps=12,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse",
+            str(gif),
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 def _gif(mp4, gif):
