@@ -83,5 +83,6 @@ That run also writes:
 - `spur_mechanism_tooth.png`, `spur_mechanism_mesh.png`, `spur_mechanism_mesh.gif` — one tooth, the meshing pair, and one pinion tooth of rotation
 - `spur_pinion_mesh.png`, `spur_pinion_opt_mesh.png`, `spur_pair_mesh.png`, and the helical counterparts — python-gearbox 3D meshes drawn as wireframes. The pair pictures show three teeth of each gear. The `.msh` files are under `outputs/fem_mesh/`
 - `mesh.mp4` and `mesh.gif` — Manim scene `FinalMesh` in `animation/mesh_scene.py`: a 3D spur pair, then the same pair at the contact-stress shift, then the 3D helical pair. The outlines come from python-gearbox. The pinion-rotation counter and the size panel stay on screen while the gears turn.
+- `gears.mp4` — Manim scene `CleanMesh`: the same helical pair, cropped to the meshing teeth, with no readout. That clip is the GIF at the top of the root README.
 
 Render the scene on its own with `.venv/bin/python -m manim -ql animation/mesh_scene.py FinalMesh`.

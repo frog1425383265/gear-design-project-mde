@@ -17,7 +17,7 @@ from analysis.mesh_views import write_mesh_views
 from analysis.plots import write_dashboard, write_static_plots, write_tooth
 from analysis.report import write_summary
 from analysis.table import comparison_row, record_optimization, write_comparison
-from animation.render import publish_showcase, render_mesh
+from animation.render import publish_showcase, render_clean, render_mesh
 from mechanism_integration.study import write_mechanism_study
 from cad.solids import export_fea, gear_stl, pair_stl, stl_to_step, write_pair_step, write_step
 from library_solver.rating import DUTY, optimize_selected, recommend_mesh
@@ -278,8 +278,10 @@ def main():
     write_mechanism_study(OUTPUT, summary)
     pictures = write_mesh_views(OUTPUT, summary)
     video = render_mesh(OUTPUT, summary)
-    publish_showcase(video, pictures)
+    clean = render_clean(OUTPUT)
+    publish_showcase(pictures, clean)
     print("Animation:", video.name)
+    print("Showcase:", clean.name)
     print("Wrote", OUTPUT)
 
 

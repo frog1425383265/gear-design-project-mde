@@ -1,20 +1,8 @@
 # Gear design
 
-![Spur pair in mesh](outputs/showcase/spur.gif)
-
-Spur, 19 / 114 teeth, module 3 mm, center 199.5 mm, face 36 mm.
-
-![Spur pair after the contact-stress shift](outputs/showcase/spur-optimized.gif)
-
-Same spur pair, pinion shift +0.903, safety factor 2.99.
-
-![Helical pair in mesh](outputs/showcase/helical.gif)
+![Helical pair in mesh](outputs/showcase/gears.gif)
 
 Helical 30°, 13 / 78 teeth, module 2.5 mm, center 131.3 mm, face 30 mm.
-
-![Mechanism spur mesh](outputs/showcase/mechanism-mesh.gif)
-
-Mechanism tooth profile, one pinion tooth of rotation.
 
 ![Spur pinion mesh](outputs/showcase/spur_pinion_mesh.png)
 

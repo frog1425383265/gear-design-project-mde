@@ -1,4 +1,4 @@
-"""Write the scene parameters and render FinalMesh to MP4 and GIF."""
+"""Write the scene parameters and render the Manim clips."""
 
 import json
 import shutil
@@ -61,38 +61,51 @@ def _newest(folder, pattern):
     return max(found, key=lambda path: path.stat().st_mtime)
 
 
-def publish_showcase(mp4, pictures):
-    """Split the three beats into the root README clips and copy the wireframe pictures."""
+def render_clean(folder):
+    """Render ``CleanMesh``, the helical close-up used at the top of the root README."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    media = folder / "manim"
+    subprocess.run(
+        [
+            sys.executable, "-m", "manim", "-qm", "--fps", "12",
+            "--media_dir", str(media),
+            "--output_file", "gears.mp4",
+            "animation/mesh_scene.py", "CleanMesh",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+    destination = folder / "gears.mp4"
+    shutil.copyfile(_named(media, "gears.mp4"), destination)
+    return destination
+
+
+def publish_showcase(pictures, clean_mp4):
+    """Copy the helical clip and the wireframe pictures into the root showcase."""
     showcase = ROOT.parent / "outputs" / "showcase"
     showcase.mkdir(parents=True, exist_ok=True)
-    cuts = (
-        ("spur.gif", "0.45", "3.5"),
-        ("spur-optimized.gif", "4.85", "3.5"),
-        ("helical.gif", "9.25", "3.5"),
-    )
-    for name, start, duration in cuts:
-        _clip(mp4, showcase / name, start, duration)
+    _gif(clean_mp4, showcase / "gears.gif", 960)
+    for name in ("spur.gif", "spur-optimized.gif", "helical.gif", "mechanism-mesh.gif"):
+        stale = showcase / name
+        if stale.exists():
+            stale.unlink()
     for path in pictures:
         shutil.copyfile(path, showcase / Path(path).name)
 
 
-def _clip(mp4, gif, start, duration):
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-ss", start, "-t", duration, "-i", str(mp4),
-            "-vf", "fps=12,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse",
-            str(gif),
-        ],
-        check=True,
-        capture_output=True,
-    )
+def _named(folder, name):
+    found = list(Path(folder).rglob(name))
+    if not found:
+        raise FileNotFoundError("manim did not write %s under %s" % (name, folder))
+    return max(found, key=lambda path: path.stat().st_mtime)
 
 
-def _gif(mp4, gif):
+def _gif(mp4, gif, width=720):
     subprocess.run(
         [
             "ffmpeg", "-y", "-i", str(mp4),
-            "-vf", "fps=12,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+            "-vf", "fps=12,scale=%d:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" % width,
             str(gif),
         ],
         check=True,

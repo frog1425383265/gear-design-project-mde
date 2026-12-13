@@ -17,6 +17,7 @@ from manim import (
     RIGHT,
     FadeIn,
     FadeOut,
+    Polygon,
     Rotate,
     Surface,
     Text,
@@ -106,6 +107,45 @@ class FinalMesh(ThreeDScene):
         self.remove_fixed_in_frame_mobjects(panel)
 
 
+class CleanMesh(ThreeDScene):
+    """Helical pair only: no panel, light ground, pitch point in the middle of the frame."""
+
+    def construct(self):
+        self.camera.background_color = "#FFFFFF"
+        # Keep the facet shading quiet. The tooth shape carries the form.
+        self.camera.shading_factor = 0.06
+        # Three-quarter view of the meshing teeth. The wheel is only the rim in contact.
+        self.set_camera_orientation(phi=62 * DEGREES, theta=-40 * DEGREES, zoom=10.6)
+        self.camera.frame_center = np.array([-0.04, 0.0, 0.05])
+        spec = load_parameters()["helical"]
+        steel = "#3E4C59"
+        bronze = "#C4622D"
+        pair, pinion_axis, wheel_axis = _pair(
+            spec, spec["x1"], spec["x2"],
+            shift_x=0.0,
+            stroke=2.4,
+            focus="mesh",
+            nudge_mm=5.0,
+            cap="polygon",
+            sector_teeth=28,
+            pinion_color=steel,
+            pinion_edge=steel,
+            wheel_color=bronze,
+            wheel_edge=bronze,
+            pinion_points=14,
+            wheel_points=14,
+            slices=8,
+        )
+        self.add(pair)
+        turn = 4.0 * math.pi / spec["teeth_pinion"]
+        wheel_turn = -turn * spec["teeth_pinion"] / spec["teeth_wheel"]
+        self.play(
+            Rotate(pair[0], turn, axis=OUT_AXIS, about_point=pinion_axis, rate_func=linear),
+            Rotate(pair[1], wheel_turn, axis=OUT_AXIS, about_point=wheel_axis, rate_func=linear),
+            run_time=4,
+        )
+
+
 OUT_AXIS = np.array([0.0, 0.0, 1.0])
 
 
@@ -136,7 +176,13 @@ def _live_label(tracker):
     return label
 
 
-def _pair(spec, x1, x2):
+def _pair(
+    spec, x1, x2, shift_x=SHIFT_X, stroke=0.7, z_scale=1.0, focus="tips",
+    nudge_mm=0.0, cap="surface", sector_teeth=None,
+    pinion_color=PINION_COLOR, wheel_color=WHEEL_COLOR,
+    pinion_edge=PINION_EDGE, wheel_edge=WHEEL_EDGE,
+    pinion_points=PINION_POINTS, wheel_points=WHEEL_POINTS, slices=None,
+):
     """Pinion and wheel solids, each already phased so a pinion tooth meets a wheel space."""
     transmission = build_transmission(
         homework_duty(),
@@ -149,19 +195,63 @@ def _pair(spec, x1, x2):
     )
     pinion = transmission.pinion
     wheel = transmission.wheel
-    pinion_outline = gear_outline(pinion, PINION_POINTS)
-    wheel_outline = gear_outline(wheel, WHEEL_POINTS)
+    pinion_outline = gear_outline(pinion, pinion_points)
+    wheel_outline = gear_outline(wheel, wheel_points)
+    if sector_teeth:
+        wheel_outline = _rim_sector(wheel_outline, wheel.number_of_teeth, sector_teeth)
     pinion_x, wheel_x = _origins(pinion_outline, wheel_outline, spec["center_mm"])
-    pinion_body = _solid(pinion_outline, pinion, 1.0, -math.pi / 2.0, pinion_x, PINION_COLOR, PINION_EDGE)
+    if focus == "mesh":
+        shift_x = -(pinion_x + pinion.reference_diameter / 2.0 - nudge_mm) / SCALE
+    pinion_body = _solid(
+        pinion_outline, pinion, 1.0, -math.pi / 2.0, pinion_x,
+        pinion_color, pinion_edge, shift_x, stroke, z_scale, slices, cap,
+    )
     wheel_body = _solid(
         wheel_outline, wheel, -1.0, math.pi / 2.0 - math.pi / wheel.number_of_teeth,
-        wheel_x, WHEEL_COLOR, WHEEL_EDGE,
+        wheel_x, wheel_color, wheel_edge, shift_x, stroke, z_scale, slices, cap,
     )
     return (
         VGroup(pinion_body, wheel_body),
-        _axis_point(pinion_x),
-        _axis_point(wheel_x),
+        _axis_point(pinion_x, shift_x),
+        _axis_point(wheel_x, shift_x),
     )
+
+
+def _rim_sector(outline, n_teeth, span, inner_fraction=0.34):
+    """Tooth band around tooth 0, closed on an arc just under the root.
+
+    Tooth 0 points along +y, which is the wheel face that meets the pinion.
+    A full wheel cap is a disc the size of the gear; this keeps the meshing teeth.
+    """
+    pitch = 2.0 * math.pi / n_teeth
+    half = (0.5 * span + 0.7) * pitch
+    center = math.pi / 2.0
+
+    def offset(angle):
+        return (angle - center + math.pi) % (2.0 * math.pi) - math.pi
+
+    keep = [abs(offset(math.atan2(y_coord, x_coord))) <= half for x_coord, y_coord in outline]
+    if not any(keep):
+        return outline
+    if keep[0] and keep[-1]:
+        first_out = next(index for index, flag in enumerate(keep) if not flag)
+        last_out = len(keep) - 1 - next(index for index, flag in enumerate(reversed(keep)) if not flag)
+        outer = list(outline[last_out + 1:] + outline[:first_out])
+    else:
+        indices = [index for index, flag in enumerate(keep) if flag]
+        outer = list(outline[indices[0]:indices[-1] + 1])
+    if len(outer) < 8:
+        return outline
+    inner_radius = inner_fraction * min(math.hypot(x_coord, y_coord) for x_coord, y_coord in outer)
+    start = math.atan2(outer[0][1], outer[0][0])
+    end = math.atan2(outer[-1][1], outer[-1][0])
+    sweep = (start - end) % (2.0 * math.pi)
+    steps = max(10, span * 2)
+    inner = []
+    for step in range(1, steps):
+        angle = end + sweep * step / steps
+        inner.append((inner_radius * math.cos(angle), inner_radius * math.sin(angle)))
+    return outer + inner
 
 
 def _origins(pinion_outline, wheel_outline, center_mm):
@@ -172,27 +262,56 @@ def _origins(pinion_outline, wheel_outline, center_mm):
     return -mid, center_mm - mid
 
 
-def _axis_point(origin_mm):
-    return np.array([origin_mm / SCALE + SHIFT_X, 0.0, 0.0])
+def _axis_point(origin_mm, shift_x=SHIFT_X):
+    return np.array([origin_mm / SCALE + shift_x, 0.0, 0.0])
 
 
-def _solid(outline, gear, helix_sign, placement, origin_mm, color, edge):
+def _solid(
+    outline, gear, helix_sign, placement, origin_mm, color, edge,
+    shift_x=SHIFT_X, stroke=0.7, z_scale=1.0, slices=None, cap="surface",
+):
     face = gear.face_width
     radius = gear.reference_diameter / 2.0
     twist = helix_sign * face * math.tan(math.radians(gear.helix_angle)) / radius
     bore = gear.shaft_diameter / 2.0
     count = len(outline)
-    slices = 6 if abs(gear.helix_angle) > 1.0e-9 else 3
+    if slices is None:
+        slices = 6 if abs(gear.helix_angle) > 1.0e-9 else 3
     side = _surface(
-        _side_func(outline, twist, placement, origin_mm, face), count, slices, color, edge, 0.7,
+        _side_func(outline, twist, placement, origin_mm, face, shift_x, z_scale),
+        count, slices, color, edge, stroke,
     )
-    bottom = _surface(
-        _cap_func(outline, twist, placement, origin_mm, face, bore, 0.0), count, 1, color, edge, 0.0,
-    )
-    top = _surface(
-        _cap_func(outline, twist, placement, origin_mm, face, bore, 1.0), count, 1, color, edge, 0.0,
-    )
+    if cap == "polygon":
+        bottom = _cap_polygon(outline, twist, placement, origin_mm, face, 0.0, shift_x, z_scale, color)
+        top = _cap_polygon(outline, twist, placement, origin_mm, face, 1.0, shift_x, z_scale, color)
+    else:
+        bottom = _surface(
+            _cap_func(outline, twist, placement, origin_mm, face, bore, 0.0, shift_x, z_scale),
+            count, 1, color, edge, 0.0,
+        )
+        top = _surface(
+            _cap_func(outline, twist, placement, origin_mm, face, bore, 1.0, shift_x, z_scale),
+            count, 1, color, edge, 0.0,
+        )
     return VGroup(side, bottom, top)
+
+
+def _cap_polygon(outline, twist, placement, origin_mm, face, z_frac, shift_x, z_scale, color):
+    """One filled face. A surface fan draws a spoke into every tooth."""
+    samples = outline if z_frac < 0.5 else list(reversed(outline))
+    points = [
+        _placed(x_coord, y_coord, z_frac, twist, placement, origin_mm, face, shift_x, z_scale)
+        for x_coord, y_coord in samples
+    ]
+    face_fill = Polygon(
+        *points,
+        fill_color=color,
+        fill_opacity=1,
+        stroke_width=0,
+        stroke_opacity=0,
+    )
+    face_fill.shade_in_3d = True
+    return face_fill
 
 
 def _surface(func, nu, nv, color, edge, stroke_width):
@@ -210,15 +329,15 @@ def _surface(func, nu, nv, color, edge, stroke_width):
     )
 
 
-def _side_func(outline, twist, placement, origin_mm, face):
+def _side_func(outline, twist, placement, origin_mm, face, shift_x=SHIFT_X, z_scale=1.0):
     def func(u, v):
         x_coord, y_coord = _sample(outline, u)
-        return _placed(x_coord, y_coord, v, twist, placement, origin_mm, face)
+        return _placed(x_coord, y_coord, v, twist, placement, origin_mm, face, shift_x, z_scale)
 
     return func
 
 
-def _cap_func(outline, twist, placement, origin_mm, face, bore, z_frac):
+def _cap_func(outline, twist, placement, origin_mm, face, bore, z_frac, shift_x=SHIFT_X, z_scale=1.0):
     def func(u, v):
         x_coord, y_coord = _sample(outline, u)
         direction = math.atan2(y_coord, x_coord)
@@ -227,19 +346,19 @@ def _cap_func(outline, twist, placement, origin_mm, face, bore, z_frac):
         return _placed(
             base_x + (x_coord - base_x) * v,
             base_y + (y_coord - base_y) * v,
-            z_frac, twist, placement, origin_mm, face,
+            z_frac, twist, placement, origin_mm, face, shift_x, z_scale,
         )
 
     return func
 
 
-def _placed(x_coord, y_coord, z_frac, twist, placement, origin_mm, face):
+def _placed(x_coord, y_coord, z_frac, twist, placement, origin_mm, face, shift_x=SHIFT_X, z_scale=1.0):
     angle = twist * z_frac + placement
     cosine, sine = math.cos(angle), math.sin(angle)
     return np.array([
-        (x_coord * cosine - y_coord * sine + origin_mm) / SCALE + SHIFT_X,
+        (x_coord * cosine - y_coord * sine + origin_mm) / SCALE + shift_x,
         (x_coord * sine + y_coord * cosine) / SCALE,
-        (z_frac - 0.5) * face / SCALE,
+        (z_frac - 0.5) * face * z_scale / SCALE,
     ])
 
 
